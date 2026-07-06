@@ -1,6 +1,11 @@
+import matplotlib
 import pandas as pd
 import numpy as np
 from catboost import CatBoostRegressor
+from pytabkit import TabM_D_Regressor
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 
 
 def clean_data(df, fill_nan=True):
@@ -34,11 +39,11 @@ def clean_data(df, fill_nan=True):
                     df[col] = df[col].fillna(0)
 
     df['dt'] = pd.to_datetime(df['dt'])
-    df['year'] = df['dt'].dt.year
-    df['month'] = df['dt'].dt.month
-    df['day'] = df['dt'].dt.day
+    # df['year'] = df['dt'].dt.year
+    # df['month'] = df['dt'].dt.month
+    # df['day'] = df['dt'].dt.day
 
-    df = df.drop(columns=['dt'])
+    # df = df.drop(columns=['dt'])
 
     return df
 
@@ -194,6 +199,72 @@ def create_new_features(df):
     for cat_feature in categorical_features:
         df = count_encoding(df, cat_feature)
 
+    # ФИНАНСОВЫЕ КОЭФФИЦИЕНТЫ
+    eps = 1e-6  # Защита от деления на ноль
+
+    # Блок БКИ и Кредитной нагрузки
+    if 'hdb_outstand_sum' in df.columns and 'hdb_bki_total_max_limit' in df.columns:
+        df['fin_bki_limit_utilization'] = df['hdb_outstand_sum'] / (df['hdb_bki_total_max_limit'] + eps)
+
+    if 'hdb_outstand_sum' in df.columns and 'salary_6to12m_avg' in df.columns:
+        df['fin_dti_ratio'] = df['hdb_outstand_sum'] / (df['salary_6to12m_avg'] + eps)
+
+    if 'hdb_ovrd_sum' in df.columns and 'hdb_outstand_sum' in df.columns:
+        df['fin_overdue_to_debt_ratio'] = df['hdb_ovrd_sum'] / (df['hdb_outstand_sum'] + eps)
+
+    # Блок Стабильности доходов
+    if 'dp_ils_avg_salary_1y' in df.columns and 'salary_6to12m_avg' in df.columns:
+        df['fin_salary_trend'] = df['dp_ils_avg_salary_1y'] / (df['salary_6to12m_avg'] + eps)
+
+    if 'total_rur_amt_cm_avg' in df.columns and 'dp_ils_avg_salary_1y' in df.columns:
+        df['fin_savings_to_income_ratio'] = df['total_rur_amt_cm_avg'] / (df['dp_ils_avg_salary_1y'] + eps)
+
+    if 'dp_ils_avg_salary_1y' in df.columns and 'per_capita_income_rur_amt' in df.columns:
+        df['fin_income_to_region_ratio'] = df['dp_ils_avg_salary_1y'] / (df['per_capita_income_rur_amt'] + eps)
+
+    # Блок Оборотов и Потоков денег
+    if 'turn_cur_cr_sum_v2' in df.columns and 'turn_cur_db_sum_v2' in df.columns:
+        df['fin_net_flow_ratio'] = (df['turn_cur_cr_sum_v2'] - df['turn_cur_db_sum_v2']) / (
+                df['turn_cur_cr_sum_v2'] + df['turn_cur_db_sum_v2'] + eps)
+
+    if 'turn_cur_cr_7avg_avg_v2' in df.columns and 'avg_cur_cr_turn' in df.columns:
+        df['fin_short_term_credit_intensity'] = df['turn_cur_cr_7avg_avg_v2'] / (df['avg_cur_cr_turn'] + eps)
+
+    # Структура расходов
+    if 'avg_by_category__amount__sum__cashflowcategory_name__supermarkety' in df.columns and 'dp_ils_avg_salary_1y' in df.columns:
+        df['fin_essential_goods_share'] = df[
+                                              'avg_by_category__amount__sum__cashflowcategory_name__supermarkety'] / (
+                                                  df['dp_ils_avg_salary_1y'] + eps)
+
+    # Долговая нагрузка (Просрочка БКИ / Зарплата)
+    if 'hdb_ovrd_sum' in df.columns and 'dp_ils_avg_salary_1y' in df.columns:
+        df['debt_to_salary_ratio'] = df['hdb_ovrd_sum'] / (df['dp_ils_avg_salary_1y'] + 1e-6)
+
+    # Соотношение дебетового и кредитного оборотов
+    if 'turn_cur_db_7avg_avg_v2' in df.columns and 'turn_cur_cr_7avg_avg_v2' in df.columns:
+        df['db_to_cr_turn_ratio'] = df['turn_cur_db_7avg_avg_v2'] / (df['turn_cur_cr_7avg_avg_v2'] + 1e-6)
+
+    # Доля трат на гипермаркеты от общей суммы
+    if 'avg_by_category__amount__sum__cashflowcategory_name__gipermarkety' in df.columns and 'total_sum' in df.columns:
+        df['giper_to_total_ratio'] = df['avg_by_category__amount__sum__cashflowcategory_name__gipermarkety'] / (
+                df['total_sum'] + 1e-6)
+
+    # БИНАРНЫЕ ФЛАГИ (Наличие просрочки/активности)
+    if 'ovrd_sum' in df.columns:
+        df['is_defaulted'] = (df['ovrd_sum'] > 0).astype(int)
+    if 'hdb_bki_total_max_overdue_sum' in df.columns:
+        df['has_bki_overdue'] = (df['hdb_bki_total_max_overdue_sum'] > 0).astype(int)
+
+    # ЦИКЛИЧЕСКИЕ ТРИГОНОМЕТРИЧЕСКИЕ ФИЧИ (Если есть колонка даты/времени) ---
+    if 'dt' in df.columns:
+        # Превращаем в datetime, если это еще строка
+        dt_series = pd.to_datetime(df['dt'])
+        df['month_sin'] = np.sin(2 * np.pi * dt_series.dt.month / 12)
+        df['month_cos'] = np.cos(2 * np.pi * dt_series.dt.month / 12)
+        df['day_sin'] = np.sin(2 * np.pi * dt_series.dt.dayofweek / 7)
+        df['day_cos'] = np.cos(2 * np.pi * dt_series.dt.dayofweek / 7)
+        df = df.drop(columns=['dt'])
+
     # исключение фичей
     df = df.drop(columns=skewed_features)
 
@@ -292,6 +363,37 @@ def get_best_params(categorical_features, model_type):
         }
         return params, model_type
 
+    elif model_type == "TabM":
+        params = {
+            'device': 'cuda',
+            'random_state': 42,
+            'n_epochs': 20,
+            'batch_size': 256,
+            'val_fraction': 0.2,
+            'verbosity': 2,
+        }
+
+        return params, model_type
+
+    elif model_type == "TabM_Classifier":
+        params = {'device': 'cuda',
+                  'val_metric_name': '1-auc_ovr',
+                  'random_state': 100,
+                  'verbosity': 2,
+                  'arch_type': 'tabm-mini',
+                  'tabm_k': 32,
+                  'num_emb_type': 'pwl',
+                  'd_embedding': 12,
+                  'batch_size': 256,
+                  'lr': 1e-3,
+                  'n_epochs': 11,
+                  'dropout': 0.1,
+                  'd_block': 512,
+                  'n_blocks': 3
+                  }
+
+        return params, model_type
+
 
 def fit_model(model_type, params, X_train, y_train, X_val, y_val, X_test, w_train=None):
     """
@@ -307,7 +409,7 @@ def fit_model(model_type, params, X_train, y_train, X_val, y_val, X_test, w_trai
     :return: model, fold_pred, test_predict
     """
 
-    if model_type not in ["CatBoost"]:
+    if model_type not in ['TabM', "CatBoost"]:
         print(f'Нет регрессионной модели {model_type}!')
         return None
 
@@ -325,6 +427,21 @@ def fit_model(model_type, params, X_train, y_train, X_val, y_val, X_test, w_trai
 
         fold_pred = model.predict(X_val)
         test_predict = model.predict(X_test)
+
+        return model, fold_pred, test_predict
+
+    elif model_type == "TabM":
+        X_train_w = X_train.copy()
+        X_val_w = X_val.copy()
+        X_test_w = X_test.copy()
+
+        cat_cols = X_train_w.select_dtypes(include=["object", "category"]).columns.tolist()
+
+        model = TabM_D_Regressor(**params)
+        model.fit(X_train_w, y_train, X_val_w, y_val, cat_col_names=cat_cols)
+
+        fold_pred = model.predict(X_val_w)
+        test_predict = model.predict(X_test_w)
 
         return model, fold_pred, test_predict
 

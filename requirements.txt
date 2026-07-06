@@ -3,3 +3,6 @@ numpy
 fg-data-profiling
 scikit-learn==1.5.2
 catboost==1.2.8
+matplotlib==3.10.8
+shap==0.50.0
+pytabkit==1.5.0

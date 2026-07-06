@@ -1,4 +1,4 @@
-##
+## 
 import joblib
 from sklearn.model_selection import KFold
 from train_functions import *
@@ -47,7 +47,7 @@ models = []
 oof_preds = np.zeros(len(X))  # Массив для Out-of-Fold предсказаний
 all_preds = []  # Для предсказаний на тестовой выборке
 
-model_types = ["CatBoost"]
+model_types = ['TabM']
 oof_dict = {model: np.zeros(len(X)) for model in model_types}
 test_preds_dict = {model: np.zeros(len(test_orig)) for model in model_types}
 
@@ -81,8 +81,6 @@ for model_type in model_types:
 
         if model_type == 'CatBoost':
             params['cat_features'] = categorical_features
-            # params['loss_function'] = 'MAE'
-            # params['eval_metric'] = 'MAE'
 
         model, fold_pred, test_predict = fit_model(
             model_type, params, X_train, y_train, X_val, y_val, X_test, w_train=w_train
@@ -109,7 +107,7 @@ for model_type in model_types:
     total_model_wmae = weighted_mean_absolute_error(y.values, oof_dict[model_type], weights.values)
     print(f"[{model_type}] СРЕДНИЙ OOF Weighted MAE: {total_model_wmae:.5f}")
 
-create_submission_file(all_preds, test_id, iteration, 'CatBoost')
+create_submission_file(all_preds, test_id, '2', 'CatBoost')
 
 # 4. ИТОГОВЫЕ МЕТРИКИ (OOF) --------------------------------------------
 mean_wmae = np.mean(fold_wmaes)
