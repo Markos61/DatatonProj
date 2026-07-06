@@ -1,0 +1,62 @@
+[project]
+name = "income"
+version = "0.1.0"
+description = "Bank client income regression (WMAE) — reproducible hackathon pipeline"
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    # --- data / core ---
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "pyarrow>=16",          # parquet cache for Snakemake artifacts
+    "scipy>=1.13",
+    "scikit-learn>=1.5",
+    "shap>=0.46",           # feature attribution on the baseline (EDA)
+    "pyyaml>=6",
+    "tqdm>=4.66",
+    # --- GBDT anchors (track A) ---
+    "lightgbm>=4.5",
+    "xgboost>=2.1",
+    "catboost>=1.2.7",
+    # --- pipeline backend ---
+    "snakemake>=8.20",
+    # --- notebook / playbook tooling ---
+    "jupyterlab>=4.2",
+    "ipykernel>=6.29",
+    "jupytext>=1.16",       # main.ipynb <-> notebooks/main.py pairing
+    "nbstripout>=0.7",      # strip outputs on commit
+    "nbconvert>=7.16",      # execute -> reports/main_playbook.html
+    # --- viz ---
+    "matplotlib>=3.9",
+    "seaborn>=0.13",
+    "pandas-stubs~=3.0.3",
+]
+
+[project.optional-dependencies]
+# Heavy / DL stack (track B). Install with: uv sync --extra dl
+dl = [
+    "torch",                # resolved from the cu128 index below
+]
+# Diversifiers & explainability. Install with: uv sync --extra extra
+extra = [
+    "interpret>=0.6",       # EBM shape functions (§2 leakage/feature justification)
+    "tabpfn>=2.0",          # subsample-ensemble diversifier
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/income"]
+
+# --- torch from the CUDA 12.8 wheel index ---
+# cu128 wheels include sm_89 (RTX 4060 Ti, this machine) AND sm_120 (RTX 50xx).
+# `explicit = true` => only packages that opt in via [tool.uv.sources] use this index.
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

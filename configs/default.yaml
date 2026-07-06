@@ -1,0 +1,39 @@
+# Central config — single source of truth for paths / data quirks / validation.
+# Read by src/income/config.py; Snakefile does `configfile: "configs/default.yaml"`.
+
+paths:
+  raw: data/raw
+  processed: data/processed
+  oof: oof
+  submissions: submissions
+  reports: reports
+  experiments: experiments/results.csv
+
+data:
+  train: data/raw/train.csv
+  test: data/raw/test.csv
+  sample_submission: data/raw/sample_submission.csv
+  feature_description: data/raw/feature_description.csv
+  sep: ";"
+  # NB: decimals are MIXED per column (some ',', some '.') -> io.py reads str,
+  #     replaces ',' -> '.', to_numeric(errors='coerce'); 'None'/'nan'/'' -> NaN.
+  decimal_mixed: true
+  encoding_main: "utf-8"
+  encoding_feature_desc: "cp1251"
+  id_col: id
+  date_col: dt          # actuality date -> train is earlier than test (temporal shift)
+  target_col: target
+  weight_col: w
+
+validation:
+  scheme: oot_forward_chaining   # NOT random KFold — split by dt
+  n_folds: 5
+  gap: 0
+
+submission:
+  sep: ";"
+  decimal: ","
+  index_col: id
+  pred_col: predict
+
+seed: 42

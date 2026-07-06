@@ -1,0 +1,18 @@
+timestamp,git_hash,track,model,variant,target_transform,weight_scheme,features,wmae_oof,wmae_oof_starter,config,notes
+2026-07-04T23:43:17,nogit,A,A anchor+income,,log1p,w,222,64178.1,4432.9,folds=5 pooled=63391,lgbm l1 log; income-consolidation
+2026-07-04T23:45:27,nogit,A,B +TE(position),,log1p,w,223,64807.6,4210.9,folds=5 pooled=64064,+ OOF target-encoding of employment position (6093 levels)
+2026-07-05T00:06:27,nogit,A,anchor,,log1p,w,222,64178.1,4432.9,folds=5 pooled=63391,lgbm l1 log; income-consolidation
+2026-07-05T00:23:24,nogit,A,baseline_raw,,log1p,w,219,64543.2,4309.9,folds=5 pooled=63778,no income-consolidation
+2026-07-05T03:16:33,nogit,A,catboost_gpu,D,log1p,w,246,69371.5,5303.2,folds=5 pooled=68525,gpu blend arm D
+2026-07-05T03:23:09,nogit,A,xgb_cuda,D,log1p,w,246,64074.7,4826.6,folds=5 pooled=63213,gpu blend arm D
+2026-07-05T03:28:25,nogit,A,lgbm_l1,D,log1p,w,246,64826.0,4946.2,folds=5 pooled=63943,"blend part, arm D"
+2026-07-05T03:33:24,nogit,A,xgb_cuda,D,log1p,w,246,64074.7,4826.6,folds=5 pooled=63213,"blend part, arm D"
+2026-07-05T03:40:47,nogit,A,catboost_gpu,D,log1p,w,246,69371.5,5303.2,folds=5 pooled=68525,"blend part, arm D"
+2026-07-05T04:23:11,nogit,A,cascade soft (gate+expert+base),D,log1p,w,246,64020.0,5562.0,folds=5 combo a=.5 w/ single: 63421,LB 76106.13 (best); tail -4.5k/seg
+2026-07-05T04:23:11,nogit,A,xgb label-shift (w*r),D,log1p,w*r(bbse),246,63820.0,0.0,shifted CV 69347 vs 69800 base,BBSE prior correction; tail -4.6k
+2026-07-05T20:53:46,632a98d,A,cascade,,log1p,w,246,64019.9,5561.8,folds=5 pooled=63028,gate+expert+base soft
+2026-07-05T22:23:24,632a98d,A,cascade_final_v2,,log1p,w,246,66394.2,11526.5,folds=5 pooled=64416,"shift_w+cal+prior+ctx100k.3; shifted 71,780; best blend a=0.5 w/ labelshift-xgb -> sh 69,476"
+2026-07-06T01:56:30,632a98d,A,cascade_final_v2,,log1p,w,246,63185.7,5252.2,folds=5 pooled=62253,"shift_w+cal+prior+ctx100k.3; shifted 68,297; best blend a=0.7 w/ labelshift-xgb -> sh 67,996"
+2026-07-06T02:13:03,632a98d,A,labelshift2_xgb,,log1p,w,255,69395.2,5242.9,folds=5 pooled=68463,"single xgb, training_weights, +position feats"
+2026-07-06T02:18:46,632a98d,A,cascade_final_v3,,log1p,w,255,63087.5,5320.7,folds=5 pooled=62145,"v2 mech + position feats; shifted 68,192; blend a=0.7 -> sh 67,959"
+2026-07-06T03:19:03,632a98d,A,arena_cascade_v4,,log1p,w,277,62933.5,5306.8,folds=5 pooled=61987,"cascade on arena view-features; shifted 68,034; blend a=0.7 -> sh 67,812"

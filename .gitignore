@@ -1,0 +1,32 @@
+# --- env ---
+.venv/
+__pycache__/
+*.py[cod]
+
+# --- IDE / notebooks ---
+.idea/
+.ipynb_checkpoints/
+
+# --- Snakemake cache ---
+.snakemake/
+
+# --- data: raw = symlinks to the read-only ../reference, processed = rebuilt
+#     by `snakemake` (parse/features stages) ---
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+
+# --- heavy regenerable artifacts: OOF predictions and the fastlab component
+#     cache; folds.json is deterministic from the data ---
+oof/*
+!oof/.gitkeep
+
+# --- reports: figures are build artifacts, the journal (RESULTS.md) is tracked ---
+reports/*.png
+reports/*.html
+
+# NB: submissions/*.csv are TRACKED on purpose — the scored deliverables
+# (cascade_v4.csv = champion LB 75,689.50; cascade_v2.csv = backup 75,786.53),
+# so the team can diff a reproduced submit against the scored one.
+# NB: .python-version is tracked too — it pins the interpreter for uv.
