@@ -843,6 +843,7 @@ dependencies = [
     { name = "seaborn" },
     { name = "shap" },
     { name = "snakemake" },
+    { name = "tabpfn" },
     { name = "tqdm" },
     { name = "xgboost" },
 ]
@@ -878,6 +879,7 @@ requires-dist = [
     { name = "seaborn", specifier = ">=0.13" },
     { name = "shap", specifier = ">=0.46" },
     { name = "snakemake", specifier = ">=8.20" },
+    { name = "tabpfn", specifier = ">=8.0.8" },
     { name = "tabpfn", marker = "extra == 'extra'", specifier = ">=2.0" },
     { name = "torch", marker = "extra == 'dl'", index = "https://download.pytorch.org/whl/cu128" },
     { name = "tqdm", specifier = ">=4.66" },

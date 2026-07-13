@@ -18,15 +18,13 @@ Research/validation path (optional, ~35 min): snakemake validate --cores 8
 """
 from __future__ import annotations
 
-import numpy as np
-import pandas as pd
-
 from . import features, io, label_shift, validation
 from .arena import make_arena_cascade
 from .config import ROOT, load_config
 from .metric import wmae
 from .models import base
 from .models.xgb import make_xgb
+from .models.tabfm import *
 
 CFG = load_config()
 D = CFG["data"]
@@ -35,7 +33,10 @@ OOF = ROOT / CFG["paths"]["oof"]
 SUBS = ROOT / CFG["paths"]["submissions"]
 
 # --- the champion configuration (single source of truth) ------------------- #
-BLEND_A = 0.7                                     # champion * a + arm * (1 - a)
+BLEND_A = 0.6
+BLEND_XGB = 0.2
+BLEND_TABFM = 0.2
+# champion * a + arm * (1 - a)
 FAST_ARENA = dict(n_estimators=1000, max_bin=64)  # feature generators stay fast
 ARENA_KW = dict(inner_folds=2, expert_params=FAST_ARENA, shift_weights=True,
                 parallel=True)
@@ -70,7 +71,8 @@ def _report(name: str, oof: np.ndarray, y, w, folds) -> None:
 
 # --- stages ---------------------------------------------------------------- #
 def parse() -> None:
-    io.load("train"); io.load("test")       # -> data/processed/{train,test}.parquet
+    io.load("train");
+    io.load("test")  # -> data/processed/{train,test}.parquet
 
 
 def features_stage() -> None:
@@ -99,18 +101,67 @@ def arm_test() -> None:
     print(f"[arm_test] -> oof/labelshift2_test.npy | median {np.median(pred):,.0f}", flush=True)
 
 
+def rich_clf_test() -> None:
+    """Обучение бинарного классификатора через 5 фолдов.
+    Сохраняет калиброванный тест и OOF для трейна
+    """
+    train, y, w, feats, cats = _load_arm_d()
+    test = pd.read_parquet(PROC / "test_feat.parquet")
+
+    clf, test_preds, oof_preds = learning_classifier(train, y, w, feats, cats, test)
+
+    np.save(OOF / "rich_prob_oof.npy", oof_preds)
+    out_path = OOF / "rich_prob_test.npy"
+    np.save(out_path, test_preds)
+    clf.save_model(OOF / "rich_clf.json")
+
+    print(
+        f"[rich_clf_test] -> {out_path} | mean prob: {np.mean(test_preds):.4f} | >0.5 count: {np.sum(test_preds > 0.5)}",
+        flush=True)
+
+
+def tabfm_test() -> None:
+    """Обучение ансамбля моделей TabFM на разных сидах и сэмплах
+    с последующим усреднением предсказаний на тесте.
+    """
+    train, y, w, feats, cats = _load_arm_d()
+    test = pd.read_parquet(PROC / "test_feat.parquet")
+    final_pred = learning_tabfm(train, y, w, feats, cats, test)
+    np.save(OOF / "tabfm_test.npy", final_pred)
+    print(f"[tabfm_test] -> oof/tabfm_test.npy сохранен | median {np.median(final_pred):,.0f}", flush=True)
+
+
 def submit() -> None:
-    """Champion recipe: 0.7*ArenaCascade + 0.3*labelshift-xgb on full train."""
     train, y, w, feats, cats = _load_arm_d()
     test = pd.read_parquet(PROC / "test_feat.parquet")
     clip = (y.min(), y.max())
+    print(f"[submit] обучение baseline")
     pred_c = base.fit_full_predict(_make_champion(train, cats), train[feats], y, w,
                                    test[feats], clip=clip)
-    np.save(OOF / "final_v4_test.npy", pred_c)
-    pred = BLEND_A * pred_c + (1 - BLEND_A) * np.load(OOF / "labelshift2_test.npy")
+
+    print(f"[submit] baseline обучен")
+    pred_xgb = np.load(OOF / "labelshift2_test.npy")
+    pred_tabfm = np.load(OOF / "tabfm_test.npy")
+
+    prob_rich = np.load(OOF / "rich_prob_test.npy")
+    print(f"[submit] -> Загружены вероятности | mean prob: {np.mean(prob_rich):.4f}", flush=True)
+
+    pred_base = (BLEND_A * pred_c + BLEND_XGB * pred_xgb) / (BLEND_A + BLEND_XGB)
+
+    threshold = 0.45
+    gate_weight = (prob_rich - threshold) / (1.0 - threshold)
+    gate_weight = np.clip(gate_weight, 0.0, 1.0) ** 1.1
+
+    gate_weight = np.clip(gate_weight, 0.0, 0.40)
+    pred_cascade = (1 - gate_weight) * pred_base + gate_weight * pred_tabfm
+    print(f"[submit] Создано предсказание baseline")
+    max_allowed_boost = 150000
+    pred = np.minimum(pred_cascade, pred_base + max_allowed_boost)
+    pred = np.clip(pred, clip[0], clip[1])
+    print(f"[submit] Создано предсказание blend")
     path = io.write_submission(test[D["id_col"]], pred, SUBS / "cascade_v4.csv")
-    print(f"[submit] -> {path} | median {np.median(pred):,.0f} "
-          f"| >=300k {(pred >= 300000).mean():.2%} (BBSE test: 4.63%)", flush=True)
+    np.save(OOF / "final_v4_oof.npy", pred)
+    print(f"[submit] -> {path} | Бленд готов")
 
 
 # --- optional validation targets (research; not needed for the submit) ----- #
@@ -128,16 +179,28 @@ def validate_arm() -> None:
 
 
 def validate_champion() -> None:
-    """Champion block 5-fold OOF + blend readout vs the arm."""
+    """Champion block + TabFM + XGBoost (Triple Blend)."""
     train, y, w, feats, cats = _load_arm_d()
     fold = validation.load_folds(OOF / "folds.json")
+
     res = base.run_oot(_make_champion(train, cats), train[feats], y, w, fold,
                        clip=(y.min(), y.max()))
+
     np.save(OOF / "final_v4_oof.npy", res["oof"])
-    base.log_result("arena_cascade_v4", res, n_feats=len(feats),
-                    notes="champion block: arena feats + cascade mech")
+    base.log_result("arena_cascade_v4", res, n_feats=len(feats))
     _report("champion block", res["oof"], y, w, fold)
+
     arm_path = OOF / "labelshift2_oof.npy"
-    if arm_path.exists():
-        bl = BLEND_A * res["oof"] + (1 - BLEND_A) * np.load(arm_path)
-        _report(f"blend a={BLEND_A}", bl, y, w, fold)
+    tabfm_path = OOF / "tabfm_oof.npy"
+
+    if arm_path.exists() and tabfm_path.exists():
+        oof_champion = res["oof"]
+        oof_xgb = np.load(arm_path)
+        oof_tabfm = np.load(tabfm_path)
+
+        bl = (BLEND_A * oof_champion +
+              BLEND_XGB * oof_xgb +
+              BLEND_TABFM * oof_tabfm)
+
+        _report(f"TRIPLE BLEND (c={BLEND_A}, x={BLEND_XGB}, t={BLEND_TABFM})",
+                bl, y, w, fold)

@@ -16,3 +16,7 @@ timestamp,git_hash,track,model,variant,target_transform,weight_scheme,features,w
 2026-07-06T02:13:03,632a98d,A,labelshift2_xgb,,log1p,w,255,69395.2,5242.9,folds=5 pooled=68463,"single xgb, training_weights, +position feats"
 2026-07-06T02:18:46,632a98d,A,cascade_final_v3,,log1p,w,255,63087.5,5320.7,folds=5 pooled=62145,"v2 mech + position feats; shifted 68,192; blend a=0.7 -> sh 67,959"
 2026-07-06T03:19:03,632a98d,A,arena_cascade_v4,,log1p,w,277,62933.5,5306.8,folds=5 pooled=61987,"cascade on arena view-features; shifted 68,034; blend a=0.7 -> sh 67,812"
+2026-07-06T13:18:14,c568f1c,A,labelshift2_xgb,,log1p,w,255,69401.8,5259.6,folds=5 pooled=68466,"blend arm: single xgb, training_weights"
+2026-07-12T17:35:16,c568f1c,A,labelshift2_xgb,,log1p,w,283,69413.7,5466.7,folds=5 pooled=68442,"blend arm: single xgb, training_weights"
+2026-07-12T18:03:07,c568f1c,A,labelshift2_xgb,,log1p,w,283,69413.7,5466.7,folds=5 pooled=68442,"blend arm: single xgb, training_weights"
+2026-07-12T18:54:04,c568f1c,A,arena_cascade_v4,,log1p,w,283,62835.8,5346.0,folds=5 pooled=61882,champion block: arena feats + cascade mech

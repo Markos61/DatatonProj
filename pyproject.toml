@@ -30,6 +30,7 @@ dependencies = [
     "matplotlib>=3.9",
     "seaborn>=0.13",
     "pandas-stubs~=3.0.3",
+    "tabpfn>=8.0.8",
 ]
 
 [project.optional-dependencies]

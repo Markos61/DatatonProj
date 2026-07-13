@@ -18,6 +18,7 @@ rule validate:
     input:
         "oof/labelshift2_oof.npy",
         "oof/final_v4_oof.npy",
+        "oof/tabfm_oof.npy",
 
 rule parse:
     output:
@@ -58,9 +59,11 @@ rule submit:
         "data/processed/train_feat.parquet",
         "data/processed/test_feat.parquet",
         "oof/labelshift2_test.npy",
+        "oof/tabfm_test.npy",
+        "oof/rich_prob_test.npy",
     output:
         "submissions/cascade_v4.csv",
-        "oof/final_v4_test.npy",
+        "oof/final_v4_oof.npy",
     run:
         pipeline.submit()
 
@@ -82,3 +85,35 @@ rule validate_champion:
         "oof/final_v4_oof.npy",
     run:
         pipeline.validate_champion()
+
+rule validate_tabfm:
+    input:
+        "data/processed/train_feat.parquet",
+        "oof/folds.json"
+    output:
+        "oof/tabfm_oof.npy"
+    run:
+        from income.pipeline import validate_tabfm
+        validate_tabfm()
+
+rule tabfm_test:
+    input:
+        "data/processed/train_feat.parquet",
+        "data/processed/test_feat.parquet"
+    output:
+        "oof/tabfm_test.npy"
+    run:
+        from income.pipeline import tabfm_test
+        tabfm_test()
+
+rule rich_clf_test:
+    input:
+        "data/processed/train_feat.parquet",
+        "data/processed/test_feat.parquet",
+    output:
+        "oof/rich_clf.json",
+        "oof/rich_prob_test.npy",
+    run:
+        from income.pipeline import rich_clf_test
+        rich_clf_test()
+
