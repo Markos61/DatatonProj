@@ -33,9 +33,9 @@ OOF = ROOT / CFG["paths"]["oof"]
 SUBS = ROOT / CFG["paths"]["submissions"]
 
 # --- the champion configuration (single source of truth) ------------------- #
-BLEND_A = 0.6
-BLEND_XGB = 0.2
-BLEND_TABFM = 0.2
+BLEND_A = 0.75
+BLEND_XGB = 0.25
+
 # champion * a + arm * (1 - a)
 FAST_ARENA = dict(n_estimators=1000, max_bin=64)  # feature generators stay fast
 ARENA_KW = dict(inner_folds=2, expert_params=FAST_ARENA, shift_weights=True,
@@ -146,7 +146,7 @@ def submit() -> None:
     prob_rich = np.load(OOF / "rich_prob_test.npy")
     print(f"[submit] -> Загружены вероятности | mean prob: {np.mean(prob_rich):.4f}", flush=True)
 
-    pred_base = (BLEND_A * pred_c + BLEND_XGB * pred_xgb) / (BLEND_A + BLEND_XGB)
+    pred_base = BLEND_A * pred_c + BLEND_XGB * pred_xgb
 
     threshold = 0.45
     gate_weight = (prob_rich - threshold) / (1.0 - threshold)
@@ -182,6 +182,9 @@ def validate_champion() -> None:
     """Champion block + TabFM + XGBoost (Triple Blend)."""
     train, y, w, feats, cats = _load_arm_d()
     fold = validation.load_folds(OOF / "folds.json")
+    BLEND_A = 0.6
+    BLEND_XGB = 0.2
+    BLEND_TABFM = 0.2
 
     res = base.run_oot(_make_champion(train, cats), train[feats], y, w, fold,
                        clip=(y.min(), y.max()))
